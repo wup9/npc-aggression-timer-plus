@@ -13,12 +13,12 @@ import static org.junit.Assert.*;
 public class PluginPackagingTest
 {
     @Test
-    public void usesSeparateConfigAndStartsDisabled()
+    public void usesSeparateConfigAndIsEnabledByDefault()
     {
         assertEquals("npcAggressionTimerPlus", NpcAggroAreaConfig.class.getAnnotation(ConfigGroup.class).value());
         PluginDescriptor descriptor = NpcAggressionTimerPlusPlugin.class.getAnnotation(PluginDescriptor.class);
         assertEquals("NPC Aggression Timer Plus", descriptor.name());
-        assertFalse(descriptor.enabledByDefault());
+        assertTrue(descriptor.enabledByDefault());
     }
 
     @Test

@@ -74,8 +74,7 @@ import net.runelite.client.util.WildcardMatcher;
 	name = "NPC Aggression Timer Plus",
 	conflicts = {"NPC Aggression Timer"},
 	description = "Extends Woox's NPC Aggression Timer with saved boundaries and optional minimap lines.",
-	tags = {"highlight", "lines", "unaggro", "aggro", "aggressive", "npcs", "area", "slayer"},
-	enabledByDefault = false
+	tags = {"highlight", "lines", "unaggro", "aggro", "aggressive", "npcs", "area", "slayer"}
 )
 @PluginDependency(SlayerPlugin.class)
 public class NpcAggressionTimerPlusPlugin extends Plugin
