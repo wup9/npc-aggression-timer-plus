@@ -35,6 +35,8 @@ import net.runelite.api.Perspective;
 import net.runelite.api.Point;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.LocalPoint;
+import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.api.widgets.WidgetInfo;
 import org.junit.Test;
@@ -46,6 +48,25 @@ import static org.mockito.Mockito.when;
 /** Verifies the official projection before integrating a minimap overlay. */
 public class AggroMinimapProjectionTest
 {
+	@Test
+	public void selectsMinimapForEachLayout()
+	{
+		Client client = mock(Client.class);
+		Widget fixed = mock(Widget.class);
+		Widget classic = mock(Widget.class);
+		Widget modern = mock(Widget.class);
+		when(client.getWidget(InterfaceID.Toplevel.MINIMAP)).thenReturn(fixed);
+		when(client.getWidget(InterfaceID.ToplevelOsrsStretch.MINIMAP)).thenReturn(classic);
+		when(client.getWidget(InterfaceID.ToplevelPreEoc.MINIMAP)).thenReturn(modern);
+
+		assertEquals(fixed, NpcAggroMinimapOverlay.minimap(client));
+		when(client.isResized()).thenReturn(true);
+		assertEquals(classic, NpcAggroMinimapOverlay.minimap(client));
+		when(client.getVarbitValue(VarbitID.RESIZABLE_STONE_ARRANGEMENT)).thenReturn(1);
+		assertEquals(modern, NpcAggroMinimapOverlay.minimap(client));
+	}
+
+	// RuneLite's own Perspective.localToMinimap still calls the WidgetInfo overload.
 	@Test
 	public void sameBoundaryVertexTracksCameraRotationAndZoom()
 	{

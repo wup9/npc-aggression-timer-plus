@@ -42,9 +42,9 @@ import net.runelite.api.Player;
 import net.runelite.api.Point;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.LocalPoint;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
-import net.runelite.api.widgets.WidgetInfo;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
@@ -95,15 +95,15 @@ final class NpcAggroMinimapOverlay extends Overlay
 		return null;
 	}
 
-	private static Widget minimap(Client client)
+	static Widget minimap(Client client)
 	{
 		if (!client.isResized())
 		{
-			return client.getWidget(WidgetInfo.FIXED_VIEWPORT_MINIMAP_DRAW_AREA);
+			return client.getWidget(InterfaceID.Toplevel.MINIMAP);
 		}
 		return client.getVarbitValue(VarbitID.RESIZABLE_STONE_ARRANGEMENT) == 1
-			? client.getWidget(WidgetInfo.RESIZABLE_MINIMAP_DRAW_AREA)
-			: client.getWidget(WidgetInfo.RESIZABLE_MINIMAP_STONES_DRAW_AREA);
+			? client.getWidget(InterfaceID.ToplevelPreEoc.MINIMAP)
+			: client.getWidget(InterfaceID.ToplevelOsrsStretch.MINIMAP);
 	}
 
 	static void draw(Graphics2D graphics, Client client, Rectangle map, Path2D boundary, Color color)
