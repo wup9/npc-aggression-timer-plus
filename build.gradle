@@ -1,0 +1,56 @@
+plugins { id 'java' }
+
+group = 'com.orangec'
+version = '0.1.0'
+
+repositories {
+    maven {
+        url = uri('https://repo.runelite.net')
+        content { includeGroupByRegex('net[.]runelite.*') }
+    }
+    mavenCentral()
+}
+
+def localClient = providers.gradleProperty('localRuneLiteJar')
+def offlineDeps = providers.gradleProperty('localTestDeps')
+def rl = providers.gradleProperty('runeLiteVersion').orElse('latest.release').get()
+configurations { mockitoAgent }
+dependencies {
+    def client = localClient.isPresent() ? files(localClient.get()) : "net.runelite:client:${rl}"
+    compileOnly client
+    testImplementation client
+    if (offlineDeps.isPresent()) {
+        def dir = offlineDeps.get()
+        def lombok = fileTree(dir) { include 'lombok-*.jar' }
+        compileOnly lombok
+        annotationProcessor lombok
+        testImplementation fileTree(dir) {
+            include 'junit-*.jar', 'hamcrest-core-*.jar', 'mockito-core-*.jar',
+                'byte-buddy-*.jar', 'objenesis-*.jar'
+        }
+        mockitoAgent fileTree(dir) { include 'mockito-core-*.jar' }
+    } else {
+        compileOnly 'org.projectlombok:lombok:1.18.30'
+        annotationProcessor 'org.projectlombok:lombok:1.18.30'
+        testImplementation 'junit:junit:4.12'
+        testImplementation 'org.mockito:mockito-core:5.23.0'
+        mockitoAgent('org.mockito:mockito-core:5.23.0') { transitive = false }
+        testRuntimeOnly "net.runelite:jshell:${rl}"
+    }
+}
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release.set(11)
+}
+tasks.named('test') {
+    jvmArgumentProviders.add({ ["-javaagent:${configurations.mockitoAgent.singleFile}"] } as CommandLineArgumentProvider)
+    systemProperty 'java.awt.headless', 'true'
+}
+tasks.register('run', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.orangec.npcaggressiontimerplus.PluginDevLauncher'
+    def homeDir = layout.buildDirectory.dir('isolated-client-home').get().asFile
+    doFirst { homeDir.mkdirs() }
+    jvmArgs '-ea', "-Duser.home=${homeDir.absolutePath}"
+    args '--developer-mode', '--debug'
+}
