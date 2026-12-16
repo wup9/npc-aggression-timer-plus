@@ -1,6 +1,6 @@
 plugins { id 'java' }
 
-group = 'com.orangec'
+group = 'com.wup9'
 version = '0.1.0'
 
 repositories {
@@ -48,7 +48,7 @@ tasks.named('test') {
 }
 tasks.register('run', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'com.orangec.npcaggressiontimerplus.PluginDevLauncher'
+    mainClass = 'com.wup9.npcaggressiontimerplus.PluginDevLauncher'
     def homeDir = layout.buildDirectory.dir('isolated-client-home').get().asFile
     doFirst { homeDir.mkdirs() }
     jvmArgs '-ea', "-Duser.home=${homeDir.absolutePath}"

@@ -1,6 +1,6 @@
 # NPC Aggression Timer Plus
 
-An independent extension by **OrangeC** of [RuneLite’s NPC Aggression Timer](https://github.com/runelite/runelite/tree/e30376689bfe344d0cbc0e97cc1ba03a644f9de9/runelite-client/src/main/java/net/runelite/client/plugins/npcunaggroarea) by [Woox](https://github.com/wooxsolo), Adam and other RuneLite contributors.
+An independent extension by **wup9** of [RuneLite’s NPC Aggression Timer](https://github.com/runelite/runelite/tree/e30376689bfe344d0cbc0e97cc1ba03a644f9de9/runelite-client/src/main/java/net/runelite/client/plugins/npcunaggroarea) by [Woox](https://github.com/wooxsolo), Adam and other RuneLite contributors.
 
 For minimap-only boundaries, enable **Show minimap lines** and disable **Show area lines**.
 

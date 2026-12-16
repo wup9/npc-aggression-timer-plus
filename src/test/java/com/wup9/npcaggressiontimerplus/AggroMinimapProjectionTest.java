@@ -22,7 +22,7 @@
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-package com.orangec.npcaggressiontimerplus;
+package com.wup9.npcaggressiontimerplus;
 
 import java.awt.Color;
 import java.awt.Graphics2D;

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024, Adam <Adam@sigterm.info>
+ * Copyright (c) 2018, Woox <https://github.com/wooxsolo>
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -22,41 +22,42 @@
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-package com.orangec.npcaggressiontimerplus;
+package com.wup9.npcaggressiontimerplus;
 
 import java.awt.Color;
 import java.awt.image.BufferedImage;
-import net.runelite.client.ui.overlay.infobox.InfoBox;
-import net.runelite.client.ui.overlay.infobox.InfoBoxPriority;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import net.runelite.client.ui.overlay.infobox.Timer;
 
-class UncalibratedInfobox extends InfoBox
+class AggressionTimer extends Timer
 {
 	private final NpcAggressionTimerPlusPlugin plugin;
 
-	public UncalibratedInfobox(BufferedImage image, NpcAggressionTimerPlusPlugin plugin)
+	AggressionTimer(Duration duration, BufferedImage image, NpcAggressionTimerPlusPlugin plugin)
 	{
-		super(image, plugin);
+		super(duration.toMillis(), ChronoUnit.MILLIS, image, plugin);
+		setTooltip("Time until NPCs become unaggressive");
 		this.plugin = plugin;
-
-		setTooltip("Unaggressive NPC timers require calibration.</br>Teleport far away or enter a dungeon, then run until this infobox disappears.");
-		setPriority(InfoBoxPriority.HIGH);
-	}
-
-	@Override
-	public String getText()
-	{
-		return "?";
 	}
 
 	@Override
 	public Color getTextColor()
 	{
+		Duration timeLeft = Duration.between(Instant.now(), getEndTime());
+
+		if (timeLeft.getSeconds() < 60)
+		{
+			return Color.RED.brighter();
+		}
+
 		return Color.WHITE;
 	}
 
 	@Override
 	public boolean render()
 	{
-		return plugin.getSafeCenters()[1] == null;
+		return plugin.shouldDisplayTimer() && super.render();
 	}
 }
