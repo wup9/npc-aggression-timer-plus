@@ -36,8 +36,10 @@ import java.awt.image.BufferedImage;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import javax.inject.Inject;
 import lombok.Getter;
 import net.runelite.api.ChatMessageType;
@@ -53,6 +55,7 @@ import net.runelite.api.coords.WorldArea;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.NpcDespawned;
 import net.runelite.api.events.NpcSpawned;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.geometry.Geometry;
@@ -153,8 +156,10 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 	private int lastWorld;
 	private boolean lastInstanced;
 	private boolean notifyOnce;
+	private int slayerRescanTicks;
 
 	private List<String> npcNamePatterns;
+	private final Set<NPC> matchingNpcs = new HashSet<>();
 
 	@Provides
 	NpcAggroAreaConfig provideConfig(ConfigManager configManager)
@@ -187,6 +192,8 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 		lastProfile = null;
 		previousUnknownCenter = null;
 		npcNamePatterns = null;
+		matchingNpcs.clear();
+		slayerRescanTicks = 0;
 		active = false;
 
 		Arrays.fill(linesToDisplay, null);
@@ -329,46 +336,57 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 		return false;
 	}
 
-	private void scanNpcs()
+	void scanNpcs()
 	{
+		slayerRescanTicks = 0;
 		WorldView wv = client.getTopLevelWorldView();
 		if (wv == null || client.getLocalPlayer() == null)
 		{
 			return;
 		}
 
-		active = config.alwaysActive();
-		if (!active)
+		matchingNpcs.clear();
+		if (!config.alwaysActive())
 		{
 			for (NPC npc : wv.npcs())
 			{
-				if (npc == null)
+				if (npc != null && isNpcMatch(npc))
 				{
-					continue;
-				}
-
-				if (isNpcMatch(npc))
-				{
-					active = true;
-					break;
+					matchingNpcs.add(npc);
 				}
 			}
 		}
-
+		refreshActive();
 		calculateLinesToDisplay();
+	}
+
+	private void refreshActive()
+	{
+		active = config.alwaysActive() || !matchingNpcs.isEmpty();
 	}
 
 	@Subscribe(priority = -1) // run after slayer plugin so targets has time to populate
 	public void onNpcSpawned(NpcSpawned event)
 	{
-		if (active)
+		if (config.alwaysActive())
 		{
 			return;
 		}
 
-		if (isNpcMatch(event.getNpc()))
+		NPC npc = event.getNpc();
+		if (isNpcMatch(npc) && matchingNpcs.add(npc))
 		{
-			active = true;
+			refreshActive();
+			calculateLinesToDisplay();
+		}
+	}
+
+	@Subscribe
+	public void onNpcDespawned(NpcDespawned event)
+	{
+		if (matchingNpcs.remove(event.getNpc()))
+		{
+			refreshActive();
 			calculateLinesToDisplay();
 		}
 	}
@@ -411,6 +429,10 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 		{
 			restorePending = false;
 			restoreSnapshot(newLocation);
+		}
+		if (config.showOnSlayerTask() && ++slayerRescanTicks >= 50)
+		{
+			scanNpcs();
 		}
 
 		if (active && notifyOnce && Instant.now().isAfter(endTime))
