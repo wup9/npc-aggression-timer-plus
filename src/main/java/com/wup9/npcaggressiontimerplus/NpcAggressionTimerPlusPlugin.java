@@ -181,6 +181,7 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 	@Override
 	protected void shutDown() throws Exception
 	{
+		saveSnapshot();
 		removeTimer();
 		overlayManager.remove(overlay);
 		overlayManager.remove(minimapOverlay);
@@ -559,9 +560,13 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 		WorldPoint a = safeCenters[0];
 		WorldPoint b = safeCenters[1];
 		WorldPoint at = lastPlayerLocation;
+		long remainingMillis = endTime == null
+			? -1
+			: Math.min(AGGRESSIVE_TIME_DURATION.toMillis(),
+				Math.max(0, Duration.between(Instant.now(), endTime).toMillis()));
 		AggroSnapshot state = new AggroSnapshot(lastWorld,
 			new int[]{a.getX(), a.getY(), a.getPlane(), b.getX(), b.getY(), b.getPlane(),
-				at.getX(), at.getY(), at.getPlane()});
+				at.getX(), at.getY(), at.getPlane()}, remainingMillis);
 		configManager.setConfiguration(NpcAggroAreaConfig.CONFIG_GROUP, lastProfile, AggroSnapshot.KEY, state.encode());
 	}
 
@@ -591,6 +596,10 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 			safeCenters[0] = new WorldPoint(t[0], t[1], t[2]);
 			safeCenters[1] = new WorldPoint(t[3], t[4], t[5]);
 			lastPlayerLocation = location;
+			if (config.restoreTimer() && restored.remainingMillis > 0)
+			{
+				createTimer(Duration.ofMillis(restored.remainingMillis));
+			}
 
 			calculateLinesToDisplay();
 		}

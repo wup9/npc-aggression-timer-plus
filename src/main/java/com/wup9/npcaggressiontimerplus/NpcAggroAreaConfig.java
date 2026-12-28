@@ -210,4 +210,15 @@ public interface NpcAggroAreaConfig extends Config
 	{
 		return 0;
 	}
+
+	@ConfigItem(
+		keyName = "npcUnaggroRestoreTimer",
+		name = "Restore timer after login",
+		description = "Restore the remaining aggression countdown after logging back in at the same tile.",
+		position = 16
+	)
+	default boolean restoreTimer()
+	{
+		return true;
+	}
 }
