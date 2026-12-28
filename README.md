@@ -6,7 +6,7 @@ For minimap-only boundaries, enable **Show minimap lines** and disable **Show ar
 
 Track NPC aggression with ground boundaries, optional minimap lines and the usual countdown. Enable **Show minimap lines** in the plugin settings. Leave **Hide when out of combat** off if you want the lines to stay visible between fights.
 
-The plugin remembers both last-known boundaries per character. In the same world and at the same tile and plane, it can restore known lines without starting a fresh countdown. It does not carry boundaries across a world hop or restore them at a different location. The lines are a client-side estimate, not a readout of server state.
+The plugin remembers both last-known boundaries per character. In the same world and at the same tile and plane, it restores known lines and, when **Restore timer after login** is enabled (the default), the remaining countdown; with that option off it restores lines only. It does not carry boundaries across a world hop or restore them at a different location. The lines are a client-side estimate, not a readout of server state.
 
 Plus is enabled by default on first install. It conflicts with the built-in NPC Aggression Timer so both trackers do not run together. It uses a separate settings group and does not migrate or overwrite the built-in plugin's saved settings. It displays information only and does not generate gameplay input.
 
