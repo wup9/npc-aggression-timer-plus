@@ -42,8 +42,10 @@ import net.runelite.api.events.GameTick;
 import net.runelite.client.Notifier;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.game.ItemManager;
+import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.ui.overlay.infobox.InfoBox;
 import net.runelite.client.ui.overlay.infobox.InfoBoxManager;
+import net.runelite.client.util.AsyncBufferedImage;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -51,10 +53,13 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -71,6 +76,7 @@ public class NpcAggroRelogTest
 		final ConfigManager manager = mock(ConfigManager.class);
 		final NpcAggroAreaConfig config = mock(NpcAggroAreaConfig.class);
 		final Notifier notifier = mock(Notifier.class);
+		final ItemManager itemManager = mock(ItemManager.class);
 		final List<InfoBox> visibleBoxes = new ArrayList<>();
 
 		ClientFixture(Map<String, String> store, String profile) throws Exception
@@ -102,6 +108,8 @@ public class NpcAggroRelogTest
 			when(config.alwaysActive()).thenReturn(true);
 			when(config.showAreaLines()).thenReturn(true);
 			when(config.showTimer()).thenReturn(true);
+			when(config.restoreTimer()).thenReturn(false);
+			when(itemManager.getImage(anyInt())).thenReturn(mock(AsyncBufferedImage.class));
 			InfoBoxManager boxes = mock(InfoBoxManager.class);
 			doAnswer(call -> { visibleBoxes.add(call.getArgument(0)); return null; }).when(boxes).addInfoBox(any());
 			doAnswer(call -> {
@@ -112,9 +120,10 @@ public class NpcAggroRelogTest
 			set(plugin, "client", client);
 			set(plugin, "configManager", manager);
 			set(plugin, "config", config);
-			set(plugin, "itemManager", mock(ItemManager.class));
+			set(plugin, "itemManager", itemManager);
 			set(plugin, "infoBoxManager", boxes);
 			set(plugin, "notifier", notifier);
+			set(plugin, "overlayManager", mock(OverlayManager.class));
 		}
 
 		void state(GameState newState)
@@ -183,7 +192,7 @@ public class NpcAggroRelogTest
 			set(before.plugin, "endTime", Instant.now().minusSeconds(20));
 			before.state(GameState.LOGIN_SCREEN);
 			before.assertEmpty();
-			assertEquals(new AggroSnapshot(301, SAVED).encode(), storage.get("spider-a"));
+			assertEquals(new AggroSnapshot(301, SAVED, 0).encode(), storage.get("spider-a"));
 
 			// The old format can carry an explicitly aged timestamp; writing it
 			// lets us exercise hours/days through the actual login handler.
@@ -194,7 +203,7 @@ public class NpcAggroRelogTest
 			assertTrue(storage.containsKey("spider-a"));
 
 			after.state(GameState.LOGIN_SCREEN); // endTime is null, not merely expired.
-			assertEquals(new AggroSnapshot(301, SAVED).encode(), storage.get("spider-a"));
+			assertEquals(new AggroSnapshot(301, SAVED, -1).encode(), storage.get("spider-a"));
 			ClientFixture again = new ClientFixture(storage, "spider-a");
 			again.login();
 			assertLinesOnly(again);
@@ -343,8 +352,8 @@ public class NpcAggroRelogTest
 	{
 		Map<String, String> storage = new HashMap<>();
 		int[] other = {3230, 3228, 0, 3222, 3221, 0, 3226, 3225, 0};
-		storage.put("a", new AggroSnapshot(301, SAVED).encode());
-		storage.put("b", new AggroSnapshot(301, other).encode());
+		storage.put("a", new AggroSnapshot(301, SAVED, -1).encode());
+		storage.put("b", new AggroSnapshot(301, other, -1).encode());
 		ClientFixture a = new ClientFixture(storage, "a");
 		ClientFixture b = new ClientFixture(storage, "b");
 		a.login();
@@ -354,8 +363,8 @@ public class NpcAggroRelogTest
 		assertEquals(new WorldPoint(3222, 3221, 0), b.plugin.getSafeCenters()[1]);
 		b.state(GameState.LOGIN_SCREEN);
 		a.state(GameState.LOGIN_SCREEN);
-		assertEquals(new AggroSnapshot(301, SAVED).encode(), storage.get("a"));
-		assertEquals(new AggroSnapshot(301, other).encode(), storage.get("b"));
+		assertEquals(new AggroSnapshot(301, SAVED, -1).encode(), storage.get("a"));
+		assertEquals(new AggroSnapshot(301, other, -1).encode(), storage.get("b"));
 	}
 
 	@Test
@@ -394,5 +403,43 @@ public class NpcAggroRelogTest
 		assertEquals(1, f.visibleBoxes.size());
 		assertTrue(f.visibleBoxes.get(0) instanceof AggressionTimer);
 		assertTrue(Duration.between(Instant.now(), f.plugin.getEndTime()).getSeconds() >= 598);
+	}
+
+	@Test
+	public void restoresSavedCountdownWhenEnabled() throws Exception
+	{
+		Map<String, String> storage = new HashMap<>();
+		storage.put("spider-a", "3,301,120000,3200,3200,0,3220,3220,0,3226,3225,0");
+		ClientFixture f = new ClientFixture(storage, "spider-a");
+		when(f.config.restoreTimer()).thenReturn(true);
+		when(f.config.calibrationMessage()).thenReturn(true);
+		f.login();
+
+		assertNotNull(f.plugin.getEndTime());
+		assertEquals(1, f.visibleBoxes.size());
+		assertTrue(f.visibleBoxes.get(0) instanceof AggressionTimer);
+		assertEquals(new WorldPoint(3200, 3200, 0), f.plugin.getSafeCenters()[0]);
+		assertEquals(new WorldPoint(3220, 3220, 0), f.plugin.getSafeCenters()[1]);
+		verify(f.client, never()).addChatMessage(any(), anyString(), anyString(), any());
+	}
+
+	@Test
+	public void shutdownSavesCurrentBoundary() throws Exception
+	{
+		Map<String, String> storage = new HashMap<>();
+		ClientFixture f = new ClientFixture(storage, "spider-a");
+		f.login();
+		f.plugin.getSafeCenters()[0] = new WorldPoint(3200, 3200, 0);
+		f.plugin.getSafeCenters()[1] = new WorldPoint(3220, 3220, 0);
+		set(f.plugin, "endTime", Instant.now().plusSeconds(120));
+
+		f.plugin.shutDown();
+
+		String saved = storage.get("spider-a");
+		assertNotNull(saved);
+		assertTrue(saved.startsWith("3,301,"));
+		AggroSnapshot state = AggroSnapshot.restore(saved, 301, 3226, 3225, 0, false);
+		assertNotNull(state);
+		assertTrue(state.remainingMillis >= 0 && state.remainingMillis <= 120000);
 	}
 }

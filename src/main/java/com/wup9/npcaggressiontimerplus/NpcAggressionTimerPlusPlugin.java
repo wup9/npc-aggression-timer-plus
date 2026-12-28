@@ -36,10 +36,13 @@ import java.awt.image.BufferedImage;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import javax.inject.Inject;
 import lombok.Getter;
+import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.Constants;
 import net.runelite.api.GameState;
@@ -52,6 +55,7 @@ import net.runelite.api.coords.WorldArea;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.NpcDespawned;
 import net.runelite.api.events.NpcSpawned;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.geometry.Geometry;
@@ -139,6 +143,9 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 	private GeneralPath minimapBoundary;
 
 	@Getter
+	private GeneralPath areaFill;
+
+	@Getter
 	private boolean active;
 
 	@Getter
@@ -152,8 +159,11 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 	private int lastWorld;
 	private boolean lastInstanced;
 	private boolean notifyOnce;
+	private boolean preExpireNotified;
+	private int slayerRescanTicks;
 
 	private List<String> npcNamePatterns;
+	private final Set<NPC> matchingNpcs = new HashSet<>();
 
 	@Provides
 	NpcAggroAreaConfig provideConfig(ConfigManager configManager)
@@ -174,6 +184,7 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 	@Override
 	protected void shutDown() throws Exception
 	{
+		saveSnapshot();
 		removeTimer();
 		overlayManager.remove(overlay);
 		overlayManager.remove(minimapOverlay);
@@ -186,10 +197,13 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 		lastProfile = null;
 		previousUnknownCenter = null;
 		npcNamePatterns = null;
+		matchingNpcs.clear();
+		slayerRescanTicks = 0;
 		active = false;
 
 		Arrays.fill(linesToDisplay, null);
 		minimapBoundary = null;
+		areaFill = null;
 	}
 
 	private Area generateSafeArea()
@@ -221,16 +235,18 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 		coords[1] = lp.getY() - Perspective.LOCAL_TILE_SIZE / 2f;
 	}
 
-	private void calculateLinesToDisplay()
+	void calculateLinesToDisplay()
 	{
 		boolean showWorld = active && config.showAreaLines();
 		boolean showMinimap = active && config.showMinimapLines();
+		boolean showFill = active && config.showAreaFill();
 		minimapBoundary = null;
+		areaFill = null;
 		if (!showWorld)
 		{
 			Arrays.fill(linesToDisplay, null);
 		}
-		if (!showWorld && !showMinimap)
+		if (!showWorld && !showMinimap && !showFill)
 		{
 			return;
 		}
@@ -240,16 +256,23 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 			Constants.SCENE_SIZE - 2, Constants.SCENE_SIZE - 2);
 		GeneralPath outline = new GeneralPath(generateSafeArea());
 		outline = Geometry.clipPath(outline, sceneRect);
-		outline = Geometry.splitIntoSegments(outline, 1);
-		GeneralPath localOutline = Geometry.transformPath(outline, this::transformWorldToLocal);
 
-		if (showWorld)
+		if (showFill)
 		{
-			Arrays.fill(linesToDisplay, localOutline);
+			areaFill = Geometry.transformPath(new GeneralPath(outline), this::transformWorldToLocal);
 		}
-		if (showMinimap)
+		if (showWorld || showMinimap)
 		{
-			minimapBoundary = localOutline;
+			GeneralPath split = Geometry.splitIntoSegments(outline, 1);
+			GeneralPath localOutline = Geometry.transformPath(split, this::transformWorldToLocal);
+			if (showWorld)
+			{
+				Arrays.fill(linesToDisplay, localOutline);
+			}
+			if (showMinimap)
+			{
+				minimapBoundary = localOutline;
+			}
 		}
 	}
 
@@ -258,18 +281,20 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 		infoBoxManager.removeIf(t -> t instanceof AggressionTimer);
 		endTime = null;
 		notifyOnce = false;
+		preExpireNotified = false;
 	}
 
-	private void createTimer(Duration duration)
+	void createTimer(Duration duration)
 	{
 		removeTimer();
-		endTime = Instant.now().plus(duration);
-		notifyOnce = true;
-
 		if (duration.toMillis() <= 0)
 		{
 			return;
 		}
+
+		endTime = Instant.now().plus(duration);
+		notifyOnce = true;
+		preExpireNotified = false;
 
 		BufferedImage image = itemManager.getImage(ItemID.ARCEUUS_CORPSE_DEMON_INITIAL);
 		infoBoxManager.addInfoBox(new AggressionTimer(duration, image, this));
@@ -328,46 +353,57 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 		return false;
 	}
 
-	private void scanNpcs()
+	void scanNpcs()
 	{
+		slayerRescanTicks = 0;
 		WorldView wv = client.getTopLevelWorldView();
 		if (wv == null || client.getLocalPlayer() == null)
 		{
 			return;
 		}
 
-		active = config.alwaysActive();
-		if (!active)
+		matchingNpcs.clear();
+		if (!config.alwaysActive())
 		{
 			for (NPC npc : wv.npcs())
 			{
-				if (npc == null)
+				if (npc != null && isNpcMatch(npc))
 				{
-					continue;
-				}
-
-				if (isNpcMatch(npc))
-				{
-					active = true;
-					break;
+					matchingNpcs.add(npc);
 				}
 			}
 		}
-
+		refreshActive();
 		calculateLinesToDisplay();
+	}
+
+	private void refreshActive()
+	{
+		active = config.alwaysActive() || !matchingNpcs.isEmpty();
 	}
 
 	@Subscribe(priority = -1) // run after slayer plugin so targets has time to populate
 	public void onNpcSpawned(NpcSpawned event)
 	{
-		if (active)
+		if (config.alwaysActive())
 		{
 			return;
 		}
 
-		if (isNpcMatch(event.getNpc()))
+		NPC npc = event.getNpc();
+		if (isNpcMatch(npc) && matchingNpcs.add(npc))
 		{
-			active = true;
+			refreshActive();
+			calculateLinesToDisplay();
+		}
+	}
+
+	@Subscribe
+	public void onNpcDespawned(NpcDespawned event)
+	{
+		if (matchingNpcs.remove(event.getNpc()))
+		{
+			refreshActive();
 			calculateLinesToDisplay();
 		}
 	}
@@ -411,12 +447,21 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 			restorePending = false;
 			restoreSnapshot(newLocation);
 		}
+		if (config.showOnSlayerTask() && ++slayerRescanTicks >= 50)
+		{
+			scanNpcs();
+		}
 
-		if (active && notifyOnce && Instant.now().isAfter(endTime))
+		if (notifyOnce && endTime != null && !Instant.now().isBefore(endTime))
 		{
 			notifier.notify(config.notifyExpire(), "NPC aggression has expired!");
-
 			notifyOnce = false;
+		}
+		if (notifyOnce && endTime != null && !preExpireNotified && config.preExpireSeconds() > 0
+			&& !Instant.now().isBefore(endTime.minusSeconds(config.preExpireSeconds())))
+		{
+			notifier.notify(config.notifyExpire(), "NPC aggression expires soon!");
+			preExpireNotified = true;
 		}
 
 		if (lastPlayerLocation != null)
@@ -426,6 +471,11 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 				safeCenters[0] = null;
 				safeCenters[1] = newLocation;
 				resetTimer();
+				if (config.calibrationMessage())
+				{
+					client.addChatMessage(ChatMessageType.GAMEMESSAGE, "",
+						"NPC Aggression Timer Plus: calibrated.", null);
+				}
 				calculateLinesToDisplay();
 
 				// We don't know where the previous area was, so if the player e.g.
@@ -471,9 +521,9 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 			case "showOnSlayerTask":
 				clientThread.invokeLater(this::scanNpcs);
 				break;
-			case "npcUnaggroCollisionDetection":
 			case "npcUnaggroShowAreaLines":
 			case "npcUnaggroShowMinimapLines":
+			case "npcUnaggroShowAreaFill":
 				calculateLinesToDisplay();
 				break;
 			case "npcUnaggroNames":
@@ -488,6 +538,27 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 		Color color = config.unaggroAreaColor();
 		return color == null || (endTime != null && Instant.now().isBefore(endTime))
 			? config.aggroAreaColor() : color;
+	}
+
+	Color minimapBoundaryColor()
+	{
+		Color color = config.minimapUnaggroColor();
+		return color == null || (endTime != null && Instant.now().isBefore(endTime))
+			? config.minimapAggroColor() : color;
+	}
+
+	boolean shouldDisplayCalibrationPrompt()
+	{
+		return config.showCalibrationPrompt() && safeCenters[1] == null;
+	}
+
+	Color timerTextColor(Duration timeLeft)
+	{
+		if (config.warningSeconds() > 0 && timeLeft.getSeconds() <= config.warningSeconds())
+		{
+			return config.warningColor();
+		}
+		return Color.WHITE;
 	}
 
 	boolean shouldDisplayTimer()
@@ -510,9 +581,13 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 		WorldPoint a = safeCenters[0];
 		WorldPoint b = safeCenters[1];
 		WorldPoint at = lastPlayerLocation;
+		long remainingMillis = endTime == null
+			? -1
+			: Math.min(AGGRESSIVE_TIME_DURATION.toMillis(),
+				Math.max(0, Duration.between(Instant.now(), endTime).toMillis()));
 		AggroSnapshot state = new AggroSnapshot(lastWorld,
 			new int[]{a.getX(), a.getY(), a.getPlane(), b.getX(), b.getY(), b.getPlane(),
-				at.getX(), at.getY(), at.getPlane()});
+				at.getX(), at.getY(), at.getPlane()}, remainingMillis);
 		configManager.setConfiguration(NpcAggroAreaConfig.CONFIG_GROUP, lastProfile, AggroSnapshot.KEY, state.encode());
 	}
 
@@ -542,6 +617,10 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 			safeCenters[0] = new WorldPoint(t[0], t[1], t[2]);
 			safeCenters[1] = new WorldPoint(t[3], t[4], t[5]);
 			lastPlayerLocation = location;
+			if (config.restoreTimer() && restored.remainingMillis > 0)
+			{
+				createTimer(Duration.ofMillis(restored.remainingMillis));
+			}
 
 			calculateLinesToDisplay();
 		}
@@ -557,6 +636,7 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 		Arrays.fill(safeCenters, null);
 		Arrays.fill(linesToDisplay, null);
 		minimapBoundary = null;
+		areaFill = null;
 		lastPlayerLocation = null;
 		previousUnknownCenter = null;
 	}

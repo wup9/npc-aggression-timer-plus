@@ -30,6 +30,7 @@ import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.Notification;
+import net.runelite.client.config.Range;
 
 @ConfigGroup("npcAggressionTimerPlus")
 public interface NpcAggroAreaConfig extends Config
@@ -150,5 +151,145 @@ public interface NpcAggroAreaConfig extends Config
 	default boolean showMinimapLines()
 	{
 		return false;
+	}
+
+	@ConfigItem(
+		keyName = "npcUnaggroShowCalibrationPrompt",
+		name = "Show calibration prompt",
+		description = "Show the ? infobox until calibration completes.",
+		position = 11
+	)
+	default boolean showCalibrationPrompt()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "npcUnaggroCalibrationMessage",
+		name = "Calibration chat message",
+		description = "Send a game chat message when calibration completes.",
+		position = 12
+	)
+	default boolean calibrationMessage()
+	{
+		return true;
+	}
+
+	@Range(min = 0, max = 600)
+	@ConfigItem(
+		keyName = "npcUnaggroWarningSeconds",
+		name = "Warning threshold (seconds)",
+		description = "Color the timer when this much time or less remains. 0 disables.",
+		position = 13
+	)
+	default int warningSeconds()
+	{
+		return 60;
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "npcAggroWarningColor",
+		name = "Warning color",
+		description = "Timer text color at or below the warning threshold.",
+		position = 14
+	)
+	default Color warningColor()
+	{
+		return new Color(0xFFFF5555);
+	}
+
+	@Range(min = 0, max = 600)
+	@ConfigItem(
+		keyName = "npcUnaggroPreExpireSeconds",
+		name = "Warn before expiry (seconds)",
+		description = "Send a warning notification this many seconds before expiry. 0 disables.",
+		position = 15
+	)
+	default int preExpireSeconds()
+	{
+		return 0;
+	}
+
+	@ConfigItem(
+		keyName = "npcUnaggroRestoreTimer",
+		name = "Restore timer after login",
+		description = "Restore the remaining aggression countdown after logging back in at the same tile.",
+		position = 16
+	)
+	default boolean restoreTimer()
+	{
+		return true;
+	}
+
+	@Range(min = 1, max = 5)
+	@ConfigItem(
+		keyName = "npcUnaggroLineWidth",
+		name = "Ground line width",
+		description = "Stroke width for the ground boundary lines.",
+		position = 17
+	)
+	default int lineWidth()
+	{
+		return 1;
+	}
+
+	@ConfigItem(
+		keyName = "npcUnaggroShowAreaFill",
+		name = "Show area fill",
+		description = "Fill the safe area on the ground, independently of the boundary lines.",
+		position = 18
+	)
+	default boolean showAreaFill()
+	{
+		return false;
+	}
+
+	@Range(min = 0, max = 100)
+	@ConfigItem(
+		keyName = "npcUnaggroFillOpacity",
+		name = "Area fill opacity (%)",
+		description = "Opacity of the ground area fill. 0 is transparent and 100 is opaque.",
+		position = 19
+	)
+	default int fillOpacity()
+	{
+		return 20;
+	}
+
+	@Range(min = 1, max = 5)
+	@ConfigItem(
+		keyName = "npcUnaggroMinimapLineWidth",
+		name = "Minimap line width",
+		description = "Stroke width for the minimap boundary line.",
+		position = 20
+	)
+	default int minimapLineWidth()
+	{
+		return 2;
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "npcMinimapAggroColor",
+		name = "Minimap aggressive color",
+		description = "Minimap boundary color while NPCs are aggressive.",
+		position = 21
+	)
+	default Color minimapAggroColor()
+	{
+		return new Color(0x64FFFF00, true);
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "npcMinimapUnaggroColor",
+		name = "Minimap unaggressive color",
+		description = "Minimap boundary color after NPCs have lost aggression.",
+		position = 22
+	)
+	default Color minimapUnaggroColor()
+	{
+		return new Color(0xFFFF00);
 	}
 }

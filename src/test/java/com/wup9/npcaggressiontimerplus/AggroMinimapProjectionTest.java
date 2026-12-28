@@ -111,16 +111,22 @@ public class AggroMinimapProjectionTest
 		edge.lineTo(7680, 4096);
 		BufferedImage canvas = new BufferedImage(200, 200, BufferedImage.TYPE_INT_ARGB);
 		Graphics2D g = canvas.createGraphics();
-		NpcAggroMinimapOverlay.draw(g, client, bounds, edge, Color.YELLOW);
+		NpcAggroMinimapOverlay.draw(g, client, bounds, edge, Color.YELLOW, 2f);
 		assertEquals(Color.YELLOW.getRGB(), canvas.getRGB(50, 100));
 		assertEquals(0, canvas.getRGB(15, 100));
 		assertEquals(0, canvas.getRGB(100, 45));
 		g.dispose();
 
+		canvas = new BufferedImage(200, 200, BufferedImage.TYPE_INT_ARGB);
+		g = canvas.createGraphics();
+		NpcAggroMinimapOverlay.draw(g, client, bounds, edge, Color.YELLOW, 3f);
+		assertEquals(Color.YELLOW.getRGB(), canvas.getRGB(50, 100));
+		g.dispose();
+
 		when(client.getCameraYawTarget()).thenReturn(4096);
 		canvas = new BufferedImage(200, 200, BufferedImage.TYPE_INT_ARGB);
 		g = canvas.createGraphics();
-		NpcAggroMinimapOverlay.draw(g, client, bounds, edge, Color.YELLOW);
+		NpcAggroMinimapOverlay.draw(g, client, bounds, edge, Color.YELLOW, 2f);
 		assertEquals(Color.YELLOW.getRGB(), canvas.getRGB(100, 45));
 		assertEquals(0, canvas.getRGB(50, 100));
 		assertEquals(0, canvas.getRGB(100, 15));

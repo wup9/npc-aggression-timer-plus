@@ -27,20 +27,23 @@ package com.wup9.npcaggressiontimerplus;
 /** The last known boundary, not a reading of server aggression state. */
 final class AggroSnapshot
 {
-	static final String KEY = "boundarySnapshotV1"; // Stable key: read V1 and write V2.
+	static final String KEY = "boundarySnapshotV1"; // Stable key: read V1/V2/V3 and write V3.
 
 	final int world;
 	final int[] tiles;
+	final long remainingMillis;
+	private static final long MAX_REMAINING_MILLIS = 600_000L;
 
-	AggroSnapshot(int world, int[] tiles)
+	AggroSnapshot(int world, int[] tiles, long remainingMillis)
 	{
 		this.world = world;
 		this.tiles = tiles.clone();
+		this.remainingMillis = remainingMillis;
 	}
 
 	String encode()
 	{
-		StringBuilder value = new StringBuilder("2,").append(world);
+		StringBuilder value = new StringBuilder("3,").append(world).append(',').append(remainingMillis);
 		for (int tile : tiles)
 		{
 			value.append(',').append(tile);
@@ -56,10 +59,10 @@ final class AggroSnapshot
 		}
 
 		String[] fields = value.split(",", -1);
-		// Legacy saves store a timestamp and countdown before the geometry. Neither
-		// says whether the centres are still valid, so neither is read.
-		boolean legacy = fields.length == 13 && "1".equals(fields[0]);
-		if (!legacy && (fields.length != 11 || !"2".equals(fields[0])))
+		boolean legacyV1 = fields.length == 13 && "1".equals(fields[0]);
+		boolean v2 = fields.length == 11 && "2".equals(fields[0]);
+		boolean v3 = fields.length == 12 && "3".equals(fields[0]);
+		if (!legacyV1 && !v2 && !v3)
 		{
 			return null;
 		}
@@ -71,10 +74,21 @@ final class AggroSnapshot
 				return null;
 			}
 
+			long remainingMillis = -1;
+			if (v3)
+			{
+				remainingMillis = Long.parseLong(fields[2]);
+				if (remainingMillis < -1 || remainingMillis > MAX_REMAINING_MILLIS)
+				{
+					return null;
+				}
+			}
+
+			int tileOffset = legacyV1 ? 4 : v3 ? 3 : 2;
 			int[] tiles = new int[9];
 			for (int i = 0; i < tiles.length; i++)
 			{
-				tiles[i] = Integer.parseInt(fields[i + (legacy ? 4 : 2)]);
+				tiles[i] = Integer.parseInt(fields[i + tileOffset]);
 				int limit = i % 3 == 2 ? 3 : 16383;
 				if (tiles[i] < 0 || tiles[i] > limit)
 				{
@@ -87,7 +101,7 @@ final class AggroSnapshot
 			{
 				return null;
 			}
-			return new AggroSnapshot(world, tiles);
+			return new AggroSnapshot(world, tiles, remainingMillis);
 		}
 		catch (NumberFormatException ex)
 		{

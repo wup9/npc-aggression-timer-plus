@@ -26,8 +26,10 @@ package com.wup9.npcaggressiontimerplus;
 
 import org.junit.Test;
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 public class AggroSnapshotTest
 {
@@ -39,24 +41,44 @@ public class AggroSnapshotTest
 	}
 
 	@Test
-	public void restoresExactOrderedCentresWithoutAnyTimeField()
+	public void encodesV3WithRemainingAndRoundTrips()
 	{
-		AggroSnapshot state = restore(new AggroSnapshot(301, TILES).encode());
+		AggroSnapshot snapshot = new AggroSnapshot(301, TILES, 123456);
+		String encoded = snapshot.encode();
+		assertTrue(encoded.startsWith("3,301,123456,"));
+		AggroSnapshot state = restore(encoded);
 		assertNotNull(state);
 		assertArrayEquals(TILES, state.tiles);
+		assertEquals(123456, state.remainingMillis);
+
+		AggroSnapshot noTimer = restore(new AggroSnapshot(301, TILES, -1).encode());
+		assertNotNull(noTimer);
+		assertEquals(-1, noTimer.remainingMillis);
 	}
 
 	@Test
-	public void legacyAgeAndTimerCannotBlockGeometry()
+	public void legacyV1AndV2RestoreGeometryWithoutTimer()
 	{
-		assertArrayEquals(TILES, restore("1,301,0,0,3200,3200,0,3220,3220,0,3226,3225,0").tiles);
-		assertArrayEquals(TILES, restore("1,301,0,240000,3200,3200,0,3220,3220,0,3226,3225,0").tiles);
+		AggroSnapshot v1 = restore("1,301,0,0,3200,3200,0,3220,3220,0,3226,3225,0");
+		assertNotNull(v1);
+		assertArrayEquals(TILES, v1.tiles);
+		assertEquals(-1, v1.remainingMillis);
+
+		AggroSnapshot aged = restore("1,301,0,240000,3200,3200,0,3220,3220,0,3226,3225,0");
+		assertNotNull(aged);
+		assertArrayEquals(TILES, aged.tiles);
+		assertEquals(-1, aged.remainingMillis);
+
+		AggroSnapshot v2 = restore("2,301,3200,3200,0,3220,3220,0,3226,3225,0");
+		assertNotNull(v2);
+		assertArrayEquals(TILES, v2.tiles);
+		assertEquals(-1, v2.remainingMillis);
 	}
 
 	@Test
 	public void refusesWrongWorldTilePlaneOrInstance()
 	{
-		String value = new AggroSnapshot(301, TILES).encode();
+		String value = new AggroSnapshot(301, TILES, -1).encode();
 		assertNull(AggroSnapshot.restore(value, 302, 3226, 3225, 0, false));
 		assertNull(AggroSnapshot.restore(value, 301, 3227, 3225, 0, false));
 		assertNull(AggroSnapshot.restore(value, 301, 3226, 3225, 1, false));
@@ -66,13 +88,17 @@ public class AggroSnapshotTest
 	@Test
 	public void refusesCorruptGeometryAndUnknownFormat()
 	{
-		String value = new AggroSnapshot(301, TILES).encode();
+		String value = new AggroSnapshot(301, TILES, 123456).encode();
 		assertNull(restore(null));
 		assertNull(restore("2,301,123"));
-		assertNull(restore(value.replaceFirst("^2", "3")));
+		assertNull(restore(value.replaceFirst("^3", "4")));
 		assertNull(restore(value.replace("3226", "bogus")));
 		assertNull(restore(value + ",trailing"));
 		assertNull(restore(value.replace("3200,3200,0", "3200,3200,1")));
 		assertNull(restore(value.replace("3220,3220,0", "4000,4000,0")));
+		assertNull(restore(value.replace("123456", "-2")));
+		assertNull(restore(value.replace("123456", "600001")));
+		assertNull(restore(value.replace("123456", "abc")));
+		assertNull(restore("x".repeat(300)));
 	}
 }
