@@ -30,6 +30,7 @@ import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.Notification;
+import net.runelite.client.config.Range;
 
 @ConfigGroup("npcAggressionTimerPlus")
 public interface NpcAggroAreaConfig extends Config
@@ -172,5 +173,41 @@ public interface NpcAggroAreaConfig extends Config
 	default boolean calibrationMessage()
 	{
 		return true;
+	}
+
+	@Range(min = 0, max = 600)
+	@ConfigItem(
+		keyName = "npcUnaggroWarningSeconds",
+		name = "Warning threshold (seconds)",
+		description = "Color the timer when this much time or less remains. 0 disables.",
+		position = 13
+	)
+	default int warningSeconds()
+	{
+		return 60;
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "npcAggroWarningColor",
+		name = "Warning color",
+		description = "Timer text color at or below the warning threshold.",
+		position = 14
+	)
+	default Color warningColor()
+	{
+		return new Color(0xFFFF5555);
+	}
+
+	@Range(min = 0, max = 600)
+	@ConfigItem(
+		keyName = "npcUnaggroPreExpireSeconds",
+		name = "Warn before expiry (seconds)",
+		description = "Send a warning notification this many seconds before expiry. 0 disables.",
+		position = 15
+	)
+	default int preExpireSeconds()
+	{
+		return 0;
 	}
 }

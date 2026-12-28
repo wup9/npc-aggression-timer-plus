@@ -45,14 +45,7 @@ class AggressionTimer extends Timer
 	@Override
 	public Color getTextColor()
 	{
-		Duration timeLeft = Duration.between(Instant.now(), getEndTime());
-
-		if (timeLeft.getSeconds() < 60)
-		{
-			return Color.RED.brighter();
-		}
-
-		return Color.WHITE;
+		return plugin.timerTextColor(Duration.between(Instant.now(), getEndTime()));
 	}
 
 	@Override

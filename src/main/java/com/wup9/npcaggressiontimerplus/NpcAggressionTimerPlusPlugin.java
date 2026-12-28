@@ -156,6 +156,7 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 	private int lastWorld;
 	private boolean lastInstanced;
 	private boolean notifyOnce;
+	private boolean preExpireNotified;
 	private int slayerRescanTicks;
 
 	private List<String> npcNamePatterns;
@@ -266,18 +267,20 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 		infoBoxManager.removeIf(t -> t instanceof AggressionTimer);
 		endTime = null;
 		notifyOnce = false;
+		preExpireNotified = false;
 	}
 
-	private void createTimer(Duration duration)
+	void createTimer(Duration duration)
 	{
 		removeTimer();
-		endTime = Instant.now().plus(duration);
-		notifyOnce = true;
-
 		if (duration.toMillis() <= 0)
 		{
 			return;
 		}
+
+		endTime = Instant.now().plus(duration);
+		notifyOnce = true;
+		preExpireNotified = false;
 
 		BufferedImage image = itemManager.getImage(ItemID.ARCEUUS_CORPSE_DEMON_INITIAL);
 		infoBoxManager.addInfoBox(new AggressionTimer(duration, image, this));
@@ -435,11 +438,16 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 			scanNpcs();
 		}
 
-		if (active && notifyOnce && Instant.now().isAfter(endTime))
+		if (notifyOnce && endTime != null && !Instant.now().isBefore(endTime))
 		{
 			notifier.notify(config.notifyExpire(), "NPC aggression has expired!");
-
 			notifyOnce = false;
+		}
+		if (notifyOnce && endTime != null && !preExpireNotified && config.preExpireSeconds() > 0
+			&& !Instant.now().isBefore(endTime.minusSeconds(config.preExpireSeconds())))
+		{
+			notifier.notify(config.notifyExpire(), "NPC aggression expires soon!");
+			preExpireNotified = true;
 		}
 
 		if (lastPlayerLocation != null)
@@ -520,6 +528,15 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 	boolean shouldDisplayCalibrationPrompt()
 	{
 		return config.showCalibrationPrompt() && safeCenters[1] == null;
+	}
+
+	Color timerTextColor(Duration timeLeft)
+	{
+		if (config.warningSeconds() > 0 && timeLeft.getSeconds() <= config.warningSeconds())
+		{
+			return config.warningColor();
+		}
+		return Color.WHITE;
 	}
 
 	boolean shouldDisplayTimer()
