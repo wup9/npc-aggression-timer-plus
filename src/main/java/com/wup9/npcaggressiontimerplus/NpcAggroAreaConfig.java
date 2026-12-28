@@ -151,4 +151,26 @@ public interface NpcAggroAreaConfig extends Config
 	{
 		return false;
 	}
+
+	@ConfigItem(
+		keyName = "npcUnaggroShowCalibrationPrompt",
+		name = "Show calibration prompt",
+		description = "Show the ? infobox until calibration completes.",
+		position = 11
+	)
+	default boolean showCalibrationPrompt()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "npcUnaggroCalibrationMessage",
+		name = "Calibration chat message",
+		description = "Send a game chat message when calibration completes.",
+		position = 12
+	)
+	default boolean calibrationMessage()
+	{
+		return true;
+	}
 }

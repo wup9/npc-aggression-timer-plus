@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Objects;
 import javax.inject.Inject;
 import lombok.Getter;
+import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.Constants;
 import net.runelite.api.GameState;
@@ -426,6 +427,11 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 				safeCenters[0] = null;
 				safeCenters[1] = newLocation;
 				resetTimer();
+				if (config.calibrationMessage())
+				{
+					client.addChatMessage(ChatMessageType.GAMEMESSAGE, "",
+						"NPC Aggression Timer Plus: calibrated.", null);
+				}
 				calculateLinesToDisplay();
 
 				// We don't know where the previous area was, so if the player e.g.
@@ -471,7 +477,6 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 			case "showOnSlayerTask":
 				clientThread.invokeLater(this::scanNpcs);
 				break;
-			case "npcUnaggroCollisionDetection":
 			case "npcUnaggroShowAreaLines":
 			case "npcUnaggroShowMinimapLines":
 				calculateLinesToDisplay();
@@ -488,6 +493,11 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 		Color color = config.unaggroAreaColor();
 		return color == null || (endTime != null && Instant.now().isBefore(endTime))
 			? config.aggroAreaColor() : color;
+	}
+
+	boolean shouldDisplayCalibrationPrompt()
+	{
+		return config.showCalibrationPrompt() && safeCenters[1] == null;
 	}
 
 	boolean shouldDisplayTimer()

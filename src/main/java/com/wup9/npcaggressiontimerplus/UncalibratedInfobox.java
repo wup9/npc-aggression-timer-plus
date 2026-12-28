@@ -57,6 +57,6 @@ class UncalibratedInfobox extends InfoBox
 	@Override
 	public boolean render()
 	{
-		return plugin.getSafeCenters()[1] == null;
+		return plugin.shouldDisplayCalibrationPrompt();
 	}
 }
