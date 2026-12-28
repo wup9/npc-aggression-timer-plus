@@ -75,17 +75,32 @@ class NpcAggroAreaOverlay extends Overlay
 			return null;
 		}
 
+		GeneralPath fill = config.showAreaFill() ? plugin.getAreaFill() : null;
 		GeneralPath lines = plugin.getLinesToDisplay()[client.getPlane()];
-		if (lines == null)
+		if (fill == null && lines == null)
 		{
 			return null;
 		}
 
-		renderPath(graphics, lines, plugin.boundaryColor());
+		if (fill != null)
+		{
+			Color fillColor = withOpacity(plugin.boundaryColor(), config.fillOpacity());
+			if (fillColor != null)
+			{
+				graphics.setColor(fillColor);
+				graphics.fill(toCanvasPath(fill));
+			}
+		}
+		if (lines != null)
+		{
+			graphics.setColor(plugin.boundaryColor());
+			graphics.setStroke(new BasicStroke(config.lineWidth()));
+			graphics.draw(toCanvasPath(lines));
+		}
 		return null;
 	}
 
-	private void renderPath(Graphics2D graphics, GeneralPath path, Color color)
+	private GeneralPath toCanvasPath(GeneralPath path)
 	{
 		LocalPoint playerLp = client.getLocalPlayer().getLocalLocation();
 		Rectangle viewArea = new Rectangle(
@@ -94,20 +109,25 @@ class NpcAggroAreaOverlay extends Overlay
 			MAX_LOCAL_DRAW_LENGTH * 2,
 			MAX_LOCAL_DRAW_LENGTH * 2);
 
-		graphics.setColor(color);
-		graphics.setStroke(new BasicStroke(1));
-
 		path = Geometry.clipPath(path, viewArea);
 		path = Geometry.filterPath(path, (p1, p2) ->
 			Perspective.localToCanvas(client, new LocalPoint((int)p1[0], (int)p1[1]), client.getPlane()) != null &&
 			Perspective.localToCanvas(client, new LocalPoint((int)p2[0], (int)p2[1]), client.getPlane()) != null);
-		path = Geometry.transformPath(path, coords ->
+		return Geometry.transformPath(path, coords ->
 		{
 			Point point = Perspective.localToCanvas(client, new LocalPoint((int)coords[0], (int)coords[1]), client.getPlane());
 			coords[0] = point.getX();
 			coords[1] = point.getY();
 		});
+	}
 
-		graphics.draw(path);
+	static Color withOpacity(Color color, int percent)
+	{
+		if (color == null)
+		{
+			return null;
+		}
+		return new Color(color.getRed(), color.getGreen(), color.getBlue(),
+			Math.round(percent * 255f / 100f));
 	}
 }

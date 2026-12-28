@@ -143,6 +143,9 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 	private GeneralPath minimapBoundary;
 
 	@Getter
+	private GeneralPath areaFill;
+
+	@Getter
 	private boolean active;
 
 	@Getter
@@ -200,6 +203,7 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 
 		Arrays.fill(linesToDisplay, null);
 		minimapBoundary = null;
+		areaFill = null;
 	}
 
 	private Area generateSafeArea()
@@ -231,16 +235,18 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 		coords[1] = lp.getY() - Perspective.LOCAL_TILE_SIZE / 2f;
 	}
 
-	private void calculateLinesToDisplay()
+	void calculateLinesToDisplay()
 	{
 		boolean showWorld = active && config.showAreaLines();
 		boolean showMinimap = active && config.showMinimapLines();
+		boolean showFill = active && config.showAreaFill();
 		minimapBoundary = null;
+		areaFill = null;
 		if (!showWorld)
 		{
 			Arrays.fill(linesToDisplay, null);
 		}
-		if (!showWorld && !showMinimap)
+		if (!showWorld && !showMinimap && !showFill)
 		{
 			return;
 		}
@@ -250,16 +256,23 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 			Constants.SCENE_SIZE - 2, Constants.SCENE_SIZE - 2);
 		GeneralPath outline = new GeneralPath(generateSafeArea());
 		outline = Geometry.clipPath(outline, sceneRect);
-		outline = Geometry.splitIntoSegments(outline, 1);
-		GeneralPath localOutline = Geometry.transformPath(outline, this::transformWorldToLocal);
 
-		if (showWorld)
+		if (showFill)
 		{
-			Arrays.fill(linesToDisplay, localOutline);
+			areaFill = Geometry.transformPath(new GeneralPath(outline), this::transformWorldToLocal);
 		}
-		if (showMinimap)
+		if (showWorld || showMinimap)
 		{
-			minimapBoundary = localOutline;
+			GeneralPath split = Geometry.splitIntoSegments(outline, 1);
+			GeneralPath localOutline = Geometry.transformPath(split, this::transformWorldToLocal);
+			if (showWorld)
+			{
+				Arrays.fill(linesToDisplay, localOutline);
+			}
+			if (showMinimap)
+			{
+				minimapBoundary = localOutline;
+			}
 		}
 	}
 
@@ -510,6 +523,7 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 				break;
 			case "npcUnaggroShowAreaLines":
 			case "npcUnaggroShowMinimapLines":
+			case "npcUnaggroShowAreaFill":
 				calculateLinesToDisplay();
 				break;
 			case "npcUnaggroNames":
@@ -524,6 +538,13 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 		Color color = config.unaggroAreaColor();
 		return color == null || (endTime != null && Instant.now().isBefore(endTime))
 			? config.aggroAreaColor() : color;
+	}
+
+	Color minimapBoundaryColor()
+	{
+		Color color = config.minimapUnaggroColor();
+		return color == null || (endTime != null && Instant.now().isBefore(endTime))
+			? config.minimapAggroColor() : color;
 	}
 
 	boolean shouldDisplayCalibrationPrompt()
@@ -615,6 +636,7 @@ public class NpcAggressionTimerPlusPlugin extends Plugin
 		Arrays.fill(safeCenters, null);
 		Arrays.fill(linesToDisplay, null);
 		minimapBoundary = null;
+		areaFill = null;
 		lastPlayerLocation = null;
 		previousUnknownCenter = null;
 	}

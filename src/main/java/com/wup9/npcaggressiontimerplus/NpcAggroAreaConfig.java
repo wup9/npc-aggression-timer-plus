@@ -221,4 +221,75 @@ public interface NpcAggroAreaConfig extends Config
 	{
 		return true;
 	}
+
+	@Range(min = 1, max = 5)
+	@ConfigItem(
+		keyName = "npcUnaggroLineWidth",
+		name = "Ground line width",
+		description = "Stroke width for the ground boundary lines.",
+		position = 17
+	)
+	default int lineWidth()
+	{
+		return 1;
+	}
+
+	@ConfigItem(
+		keyName = "npcUnaggroShowAreaFill",
+		name = "Show area fill",
+		description = "Fill the safe area on the ground, independently of the boundary lines.",
+		position = 18
+	)
+	default boolean showAreaFill()
+	{
+		return false;
+	}
+
+	@Range(min = 0, max = 100)
+	@ConfigItem(
+		keyName = "npcUnaggroFillOpacity",
+		name = "Area fill opacity (%)",
+		description = "Opacity of the ground area fill. 0 is transparent and 100 is opaque.",
+		position = 19
+	)
+	default int fillOpacity()
+	{
+		return 20;
+	}
+
+	@Range(min = 1, max = 5)
+	@ConfigItem(
+		keyName = "npcUnaggroMinimapLineWidth",
+		name = "Minimap line width",
+		description = "Stroke width for the minimap boundary line.",
+		position = 20
+	)
+	default int minimapLineWidth()
+	{
+		return 2;
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "npcMinimapAggroColor",
+		name = "Minimap aggressive color",
+		description = "Minimap boundary color while NPCs are aggressive.",
+		position = 21
+	)
+	default Color minimapAggroColor()
+	{
+		return new Color(0x64FFFF00, true);
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "npcMinimapUnaggroColor",
+		name = "Minimap unaggressive color",
+		description = "Minimap boundary color after NPCs have lost aggression.",
+		position = 22
+	)
+	default Color minimapUnaggroColor()
+	{
+		return new Color(0xFFFF00);
+	}
 }

@@ -85,13 +85,13 @@ final class NpcAggroMinimapOverlay extends Overlay
 		}
 
 		Widget map = minimap(client);
-		Color color = plugin.boundaryColor();
+		Color color = plugin.minimapBoundaryColor();
 		if (map == null || map.isHidden() || color == null)
 		{
 			return null;
 		}
 
-		draw(graphics, client, map.getBounds(), plugin.getMinimapBoundary(), color);
+		draw(graphics, client, map.getBounds(), plugin.getMinimapBoundary(), color, config.minimapLineWidth());
 		return null;
 	}
 
@@ -106,7 +106,7 @@ final class NpcAggroMinimapOverlay extends Overlay
 			: client.getWidget(InterfaceID.ToplevelOsrsStretch.MINIMAP);
 	}
 
-	static void draw(Graphics2D graphics, Client client, Rectangle map, Path2D boundary, Color color)
+	static void draw(Graphics2D graphics, Client client, Rectangle map, Path2D boundary, Color color, float lineWidth)
 	{
 		if (map == null || map.isEmpty())
 		{
@@ -125,7 +125,7 @@ final class NpcAggroMinimapOverlay extends Overlay
 			g.clip(new Ellipse2D.Double(map.getCenterX() - radius, map.getCenterY() - radius, radius * 2, radius * 2));
 			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 			g.setColor(color);
-			g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			g.setStroke(new BasicStroke(lineWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 			PathIterator iter = boundary.getPathIterator(null);
 			float[] coords = new float[6];
 			Point previous = null;
