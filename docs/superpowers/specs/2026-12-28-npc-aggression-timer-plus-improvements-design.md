@@ -65,8 +65,10 @@ Add `npcUnaggroShowCalibrationPrompt` ("Show calibration prompt", default true).
 prompt never changes calibration logic.
 
 Add `npcUnaggroCalibrationMessage` ("Calibration chat message", default true).
-When `safeCenters[1]` transitions from null to non-null, send one game chat
-message: `NPC Aggression Timer Plus: calibrated.`
+When `safeCenters[1]` transitions from null to non-null through live
+calibration (the teleport/distance calibration path), send one game chat
+message: `NPC Aggression Timer Plus: calibrated.` A snapshot restore on login
+does not send this message.
 
 ### Active NPC tracking
 
@@ -88,9 +90,11 @@ Replace the sticky boolean updates with a `Set<NPC>` of matching NPCs:
 - `createTimer` sets `notifyOnce = false` when duration is non-positive.
 - Add `npcUnaggroPreExpireSeconds` ("Warn before expiry (seconds)", default 0,
   range 0-600; 0 disables). It sends one notification through the existing
-  `notifyExpire` notification setting when the timer crosses `endTime - N`.
-  Track it with a separate `preExpireNotified` flag, reset whenever a timer is
-  created or removed.
+  `notifyExpire` notification setting when the timer reaches at or below the
+  threshold (`now >= endTime - N`). Track it with a separate
+  `preExpireNotified` flag reset whenever a timer is created or removed. A
+  timer created or restored already inside the threshold fires on its next
+  tick; there is no crossing-edge requirement.
 
 ### Snapshot persistence
 
@@ -116,7 +120,11 @@ Replace the sticky boolean updates with a `Set<NPC>` of matching NPCs:
 - Add `npcUnaggroLineWidth` (default 1, range 1-5) used by the ground overlay.
 - Add `npcUnaggroShowAreaFill` (default false) and `npcUnaggroFillOpacity`
   (default 20, range 0-100) for a translucent fill of the safe area on the
-  ground overlay.
+  ground overlay. The fill renders independently of **Show area lines**;
+  geometry is calculated when any of ground lines, minimap lines or fill is
+  enabled. Fill colour uses the active aggressive/unaggressive boundary
+  colour's RGB with `npcUnaggroFillOpacity` replacing the alpha channel
+  (`round(opacity * 255 / 100)`).
 - Add `npcUnaggroMinimapLineWidth` (default 2, range 1-5), plus
   `npcMinimapAggroColor` and `npcMinimapUnaggroColor` (`@Alpha`, defaults
   matching the ground colours). Minimap colours follow the same
