@@ -27,7 +27,7 @@ package com.wup9.npcaggressiontimerplus;
 /** The last known boundary, not a reading of server aggression state. */
 final class AggroSnapshot
 {
-	static final String KEY = "boundarySnapshotV1"; // Stable key: read V1 and write V2.
+	static final String KEY = "boundarySnapshotV1"; // Stable key: read V1/V2/V3 and write V3.
 
 	final int world;
 	final int[] tiles;
